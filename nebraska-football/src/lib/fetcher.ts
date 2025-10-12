@@ -1,7 +1,7 @@
 // RSS parser commented out - using scraper only
 // import Parser from 'rss-parser'
 import { NEBRASKA_SOURCES, CONTENT_FILTERS } from './nebraska-sources'
-import { SIScraper, ScrapedSite } from './si-scraper'
+import { SIScraper } from './si-scraper'
 
 // const parser = new Parser({
 //   customFields: {
@@ -31,31 +31,17 @@ export interface FetchedSite {
 export class NebraskaContentFetcher {
   private seenUrls = new Set<string>()
   
-  // Get the start and end of the past calendar week (Monday to Sunday)
+  // Get the rolling 6-day window (past 6 days up to today)
   private getPastWeekRange(): { start: Date; end: Date } {
     const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    end.setHours(23, 59, 59, 999)
     
-    // Get the current day of week (0 = Sunday, 1 = Monday, etc.)
-    const currentDayOfWeek = today.getDay()
+    const start = new Date(end)
+    start.setDate(end.getDate() - 6)
+    start.setHours(0, 0, 0, 0)
     
-    // Calculate days to subtract to get to the start of current week (Monday)
-    const daysToMonday = currentDayOfWeek === 0 ? 6 : currentDayOfWeek - 1
-    
-    // Get the start of current week (Monday)
-    const currentWeekStart = new Date(today)
-    currentWeekStart.setDate(today.getDate() - daysToMonday)
-    
-    // Get the start of past week (previous Monday)
-    const pastWeekStart = new Date(currentWeekStart)
-    pastWeekStart.setDate(currentWeekStart.getDate() - 7)
-    
-    // Get the end of past week (previous Sunday)
-    const pastWeekEnd = new Date(pastWeekStart)
-    pastWeekEnd.setDate(pastWeekStart.getDate() + 6)
-    pastWeekEnd.setHours(23, 59, 59, 999) // End of day
-    
-    return { start: pastWeekStart, end: pastWeekEnd }
+    return { start, end }
   }
   
   // Public method to get the current date range for debugging
@@ -70,7 +56,7 @@ export class NebraskaContentFetcher {
 
   async fetchAllContentWithSites(): Promise<{ content: ContentItem[], fetchedSites: FetchedSite[] }> {
     const { start, end } = this.getPastWeekRange()
-    console.log(`🌽 Scraping Nebraska football content from past week: ${start.toDateString()} to ${end.toDateString()}`)
+    console.log(`🌽 Scraping Nebraska football content from past 6 days: ${start.toDateString()} to ${end.toDateString()}`)
     console.log(`🔧 RSS feeds disabled - using web scraper only`)
     
     const allContent: ContentItem[] = []

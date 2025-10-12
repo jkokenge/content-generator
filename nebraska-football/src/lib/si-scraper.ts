@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { Element, isTag, AnyNode } from 'domhandler'
 import { ContentItem } from './fetcher'
 
 export interface ScrapedSite {
@@ -15,25 +16,17 @@ export class SIScraper {
   private readonly timeout = 10000 // 10 second timeout
   private readonly maxRetries = 2
 
-  // Get the start and end of the past calendar week (Monday to Sunday)
+  // Get the rolling 6-day window (past 6 days up to today)
   private getPastWeekRange(): { start: Date; end: Date } {
     const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    end.setHours(23, 59, 59, 999)
     
-    const currentDayOfWeek = today.getDay()
-    const daysToMonday = currentDayOfWeek === 0 ? 6 : currentDayOfWeek - 1
+    const start = new Date(end)
+    start.setDate(end.getDate() - 6)
+    start.setHours(0, 0, 0, 0)
     
-    const currentWeekStart = new Date(today)
-    currentWeekStart.setDate(today.getDate() - daysToMonday)
-    
-    const pastWeekStart = new Date(currentWeekStart)
-    pastWeekStart.setDate(currentWeekStart.getDate() - 7)
-    
-    const pastWeekEnd = new Date(pastWeekStart)
-    pastWeekEnd.setDate(pastWeekStart.getDate() + 6)
-    pastWeekEnd.setHours(23, 59, 59, 999)
-    
-    return { start: pastWeekStart, end: pastWeekEnd }
+    return { start, end }
   }
 
   async scrapeContent(): Promise<{ items: ContentItem[], site: ScrapedSite }> {
@@ -78,9 +71,11 @@ export class SIScraper {
           
           $articles.each((_, element) => {
             try {
-              const article = this.parseArticle($, element, start, end)
-              if (article) {
-                articles.push(article)
+              if (isTag(element)) {
+                const article = this.parseArticle($, element, start, end)
+                if (article) {
+                  articles.push(article)
+                }
               }
             } catch (error) {
               console.warn('Error parsing individual article:', error)
@@ -97,9 +92,11 @@ export class SIScraper {
         
         $('a[href*="/college/nebraska"]').each((_, element) => {
           try {
-            const article = this.parseArticleLink($, element, start, end)
-            if (article) {
-              articles.push(article)
+            if (isTag(element)) {
+              const article = this.parseArticleLink($, element, start, end)
+              if (article) {
+                articles.push(article)
+              }
             }
           } catch (error) {
             console.warn('Error parsing article link:', error)
@@ -131,7 +128,7 @@ export class SIScraper {
     }
   }
 
-  private parseArticle($: cheerio.CheerioAPI, element: cheerio.Element, start: Date, end: Date): ContentItem | null {
+  private parseArticle($: cheerio.CheerioAPI, element: Element, start: Date, end: Date): ContentItem | null {
     const $article = $(element)
     
     // Try to find title
@@ -160,7 +157,7 @@ export class SIScraper {
     }
   }
 
-  private parseArticleLink($: cheerio.CheerioAPI, element: cheerio.Element, start: Date, end: Date): ContentItem | null {
+  private parseArticleLink($: cheerio.CheerioAPI, element: Element, start: Date, end: Date): ContentItem | null {
     const $link = $(element)
     const href = $link.attr('href')
     const title = $link.text().trim()
@@ -189,7 +186,7 @@ export class SIScraper {
     }
   }
 
-  private extractTitle($element: cheerio.Cheerio<cheerio.Element>): string {
+  private extractTitle($element: cheerio.Cheerio<Element>): string {
     const selectors = [
       'h1', 'h2', 'h3', '.title', '.headline', '.article-title',
       '[data-module="Headline"]', '.story-title'
@@ -203,7 +200,7 @@ export class SIScraper {
     return $element.find('a').first().text().trim()
   }
 
-  private extractUrl($element: cheerio.Cheerio<cheerio.Element>): string | null {
+  private extractUrl($element: cheerio.Cheerio<Element>): string | null {
     // Look for href in the element itself
     let href = $element.attr('href')
     if (href) return href
@@ -215,7 +212,7 @@ export class SIScraper {
     return null
   }
 
-  private extractDate($element: cheerio.Cheerio<cheerio.Element>): Date | null {
+  private extractDate($element: cheerio.Cheerio<AnyNode>): Date | null {
     const selectors = [
       'time', '.date', '.published', '.timestamp', '.article-date',
       '[datetime]', '[data-date]'
@@ -285,7 +282,7 @@ export class SIScraper {
     return null
   }
 
-  private extractContent($element: cheerio.Cheerio<cheerio.Element>): string {
+  private extractContent($element: cheerio.Cheerio<Element>): string {
     const selectors = [
       '.description', '.excerpt', '.summary', '.article-excerpt',
       'p', '.content', '.article-content'
