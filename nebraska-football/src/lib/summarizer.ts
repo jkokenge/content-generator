@@ -37,7 +37,9 @@ export class NebraskaSummarizer {
       '- Example: "According to [Husker247](https://example.com) (Dec 15, 2024)..."\n\n' +
       'Make it engaging, informative, and written for die-hard Husker fans who want ALL the details.\n' +
       'Include specific names, stats, and quotes when available.\n' +
+      'For each story, generate a small summary of the story.\n' +
       'End with "GO BIG RED!"\n\n' +
+      'From the content, generate a friendly, corny, Husker joke of the week.\n'
       'Format in Markdown for email.'
     
     try {

@@ -16,14 +16,14 @@ export class SIScraper {
   private readonly timeout = 10000 // 10 second timeout
   private readonly maxRetries = 2
 
-  // Get the rolling 6-day window (past 6 days up to today)
+  // Get the rolling 6-day window (includes today + 5 days back)
   private getPastWeekRange(): { start: Date; end: Date } {
     const now = new Date()
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate())
     end.setHours(23, 59, 59, 999)
     
     const start = new Date(end)
-    start.setDate(end.getDate() - 6)
+    start.setDate(end.getDate() - 5) // 5 days back + today = 6 days total
     start.setHours(0, 0, 0, 0)
     
     return { start, end }

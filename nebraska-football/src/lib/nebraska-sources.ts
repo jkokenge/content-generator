@@ -35,6 +35,12 @@ export const NEBRASKA_SOURCES = {
       url: 'https://www.si.com/college/nebraska/football',
       priority: 'high',
       selector: 'article' // CSS selector hint for scraper
+    },
+    {
+      name: 'Husker Extra',
+      url: 'https://huskerextra.com',
+      priority: 'high',
+      requiresAuth: true // Requires paid subscription
     }
   ],
 

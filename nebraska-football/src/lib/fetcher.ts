@@ -2,6 +2,7 @@
 // import Parser from 'rss-parser'
 import { NEBRASKA_SOURCES, CONTENT_FILTERS } from './nebraska-sources'
 import { SIScraper } from './si-scraper'
+import { HuskerExtraPlaywrightScraper } from './husker-extra-playwright-scraper'
 
 // const parser = new Parser({
 //   customFields: {
@@ -31,14 +32,14 @@ export interface FetchedSite {
 export class NebraskaContentFetcher {
   private seenUrls = new Set<string>()
   
-  // Get the rolling 6-day window (past 6 days up to today)
+  // Get the rolling 6-day window (includes today + 5 days back)
   private getPastWeekRange(): { start: Date; end: Date } {
     const now = new Date()
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate())
     end.setHours(23, 59, 59, 999)
     
     const start = new Date(end)
-    start.setDate(end.getDate() - 6)
+    start.setDate(end.getDate() - 5) // 5 days back + today = 6 days total
     start.setHours(0, 0, 0, 0)
     
     return { start, end }
@@ -56,7 +57,7 @@ export class NebraskaContentFetcher {
 
   async fetchAllContentWithSites(): Promise<{ content: ContentItem[], fetchedSites: FetchedSite[] }> {
     const { start, end } = this.getPastWeekRange()
-    console.log(`🌽 Scraping Nebraska football content from past 6 days: ${start.toDateString()} to ${end.toDateString()}`)
+    console.log(`🌽 Scraping Nebraska football content from rolling 6-day window: ${start.toDateString()} to ${end.toDateString()}`)
     console.log(`🔧 RSS feeds disabled - using web scraper only`)
     
     const allContent: ContentItem[] = []
@@ -110,6 +111,31 @@ export class NebraskaContentFetcher {
       fetchedSites.push({
         name: 'SI - Nebraska',
         url: 'https://www.si.com/college/nebraska/football',
+        status: 'error',
+        itemsCount: 0,
+        error: error instanceof Error ? error.message : 'Unknown scraping error',
+        type: 'scraper'
+      })
+    }
+    
+    // Scrape Husker Extra (authenticated with Playwright)
+    try {
+      const huskerScraper = new HuskerExtraPlaywrightScraper()
+      const { items: huskerItems, site: huskerSite } = await huskerScraper.scrapeContent()
+      
+      allContent.push(...huskerItems)
+      console.log(`✓ Scraped ${huskerItems.length} items from Husker Extra`)
+      
+      fetchedSites.push({
+        ...huskerSite,
+        type: 'scraper'
+      })
+    } catch (error) {
+      console.error('Error scraping Husker Extra:', error)
+      
+      fetchedSites.push({
+        name: 'Husker Extra',
+        url: 'https://huskerextra.com',
         status: 'error',
         itemsCount: 0,
         error: error instanceof Error ? error.message : 'Unknown scraping error',
